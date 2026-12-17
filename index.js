@@ -11,7 +11,8 @@ import getChanges from './lib/get-changes.js'
 
 const plugin = 'remark-common-changelog'
 const REJECT_NAMES = new Set(['history', 'releases', 'changelog'])
-const GROUP_TYPES = new Set(['Changed', 'Added', 'Deprecated', 'Removed', 'Fixed', 'Security'])
+const GROUP_TYPES = new Set(['Changed', 'Added', 'Deprecated', 'Removed', 'Fixed', 'Security', 'Optimised'])
+const UNRELEASED_VERSIONS = new Set(['Unreleased', 'Development'])
 const UNCATEGORIZED = 'Uncategorized'
 
 export default function attacher (opts) {
@@ -77,6 +78,7 @@ export default function attacher (opts) {
       const { version, date, linkType, heading } = changelog.children[i]
 
       if (!version) continue
+      if (isUnreleasedVersion(version)) continue
 
       const identifier = version.toLowerCase()
       const oldUrl = (changelog.definitions.get(identifier) || {}).url
@@ -229,7 +231,7 @@ export default function attacher (opts) {
         warn('Release date must have format YYYY-MM-DD', heading, 'release-date')
       }
 
-      if (release.isEmpty()) {
+      if (release.isEmpty() && !isUnreleasedVersion(release.version)) {
         await lintEmptyRelease(release)
       }
 
@@ -346,6 +348,10 @@ export default function attacher (opts) {
   }
 }
 
+function isUnreleasedVersion(a) {
+  return UNRELEASED_VERSIONS.has(a)
+}
+
 function cmpRelease (a, b) {
   // Retain original sort order of invalid releases
   if (!a.version || !b.version) return a.index - b.index
@@ -354,6 +360,8 @@ function cmpRelease (a, b) {
 
 function cmpVersion (a, b) {
   if (a === b) return 0
+  if (isUnreleasedVersion(a)) return -1
+  if (isUnreleasedVersion(b)) return 1
 
   let av = semver.valid(a)
   let bv = semver.valid(b)
